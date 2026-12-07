@@ -1,0 +1,33 @@
+services:
+  pricewise:
+    build: .
+    restart: unless-stopped
+    environment:
+      OWNER_PASSPHRASE: ${OWNER_PASSPHRASE:?Set OWNER_PASSPHRASE in .env}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      SERPAPI_KEY: ${SERPAPI_KEY:-}
+      ONEBOUND_KEY: ${ONEBOUND_KEY:-}
+      ONEBOUND_SECRET: ${ONEBOUND_SECRET:-}
+      SERPAPI_MONTHLY_CAP: ${SERPAPI_MONTHLY_CAP:-250}
+      ONEBOUND_MONTHLY_CAP: ${ONEBOUND_MONTHLY_CAP:-250}
+      CHECK_INTERVAL_HOURS: ${CHECK_INTERVAL_HOURS:-24}
+    volumes:
+      - pricewise-data:/app/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - pricewise
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  pricewise-data:
+  caddy-data:
+  caddy-config:
