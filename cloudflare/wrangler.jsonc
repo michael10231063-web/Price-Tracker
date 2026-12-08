@@ -1,0 +1,15 @@
+{
+  "name": "pricewise",
+  "compatibility_date": "2026-12-07",
+  "pages_build_output_dir": "./dist/pages",
+  "vars": {
+    "GOOGLE_SITE_ORIGIN": "https://pricewise-17j.pages.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pricewise",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

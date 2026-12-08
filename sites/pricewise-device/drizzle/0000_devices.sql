@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS devices (
+  pairing TEXT PRIMARY KEY,
+  session TEXT NOT NULL UNIQUE,
+  revoked INTEGER NOT NULL DEFAULT 0
+);
