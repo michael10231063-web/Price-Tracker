@@ -58,7 +58,7 @@ function listingUrl(value) {
 
 async function queryJson(url) {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(18000), redirect: 'error' });
+    const response = await fetch(url, { signal: AbortSignal.timeout(18000), redirect: 'manual' });
     if (response.status === 429) throw new ProviderError('The provider rate limit was reached. Try again later.', 429);
     if (!response.ok) throw new ProviderError('The price provider is unavailable or its credentials need attention.');
     return await response.json();
@@ -218,7 +218,7 @@ function chinaOffer(item, context) {
 export function createProviders({ reserve, serpKey, oneBoundKey, oneBoundSecret }) {
   async function serp(engine, params) {
     if (!serpKey) throw new ProviderError('Configure the SerpApi key to use this market.', 503);
-    reserve('serp');
+    await reserve('serp');
     const url = new URL('https://serpapi.com/search.json');
     url.search = new URLSearchParams({ engine, ...params, api_key: serpKey, no_cache: 'true' });
     const payload = await queryJson(url);
@@ -231,7 +231,7 @@ export function createProviders({ reserve, serpKey, oneBoundKey, oneBoundSecret 
 
   async function china(platform, method, params) {
     if (!oneBoundKey || !oneBoundSecret) throw new ProviderError('Configure OneBound credentials to use mainland China search.', 503);
-    reserve('onebound');
+    await reserve('onebound');
     const url = new URL('https://api-gw.onebound.cn/' + platform + '/' + method + '/');
     url.search = new URLSearchParams({ ...params, key: oneBoundKey, secret: oneBoundSecret });
     const payload = await queryJson(url);

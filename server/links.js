@@ -86,17 +86,19 @@ async function readDocument(response) {
       if (done) break;
       size += value.length;
       if (size > maxBytes) throw new ProviderError('The product page was too large to check.', 422);
-      buffers.push(Buffer.from(value));
+      buffers.push(value);
     }
   } finally {
     await reader.cancel().catch(() => {});
   }
-  const data = Buffer.concat(buffers);
-  const encoding = (type + ' ' + data.subarray(0, 2048).toString('latin1')).match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
+  const data = new Uint8Array(size);
+  let offset = 0;
+  for (const bytes of buffers) { data.set(bytes, offset); offset += bytes.length; }
+  const encoding = (type + ' ' + new TextDecoder('windows-1252').decode(data.subarray(0, 2048))).match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
   try {
     return new TextDecoder(encoding || 'utf-8').decode(data);
   } catch {
-    return data.toString('utf8');
+    return new TextDecoder().decode(data);
   }
 }
 
