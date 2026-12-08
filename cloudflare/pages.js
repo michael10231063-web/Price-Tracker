@@ -1,7 +1,16 @@
-import { isTrackerRequest } from '../sites/pricewise-device/worker/device-access.js';
-import { api } from '../sites/pricewise-tracker/worker/api.js';
-import { ProviderError } from '../sites/pricewise-tracker/server/providers.js';
+import { api } from './api.js';
+import { ProviderError } from '../server/providers.js';
 import { finishGoogleSignIn, googleConfig, hasGoogleSession, recoverGoogleSignIn, signOutGoogle, startGoogleSignIn } from './google-auth.js';
+
+const allowed = [
+  ['GET', /^\/api\/(state|session|search|offers\/[\w.-]+)$/],
+  ['POST', /^\/api\/(watches|watches\/link|watches\/[\w-]+\/refresh|alerts\/read)$/],
+  ['PATCH', /^\/api\/watches\/[\w-]+(?:\/link)?$/],
+  ['DELETE', /^\/api\/(alerts|watches\/[\w-]+)$/],
+];
+
+const isTrackerRequest = (method, pathname) =>
+  allowed.some(([verb, pattern]) => method === verb && pattern.test(pathname));
 
 export default {
   async fetch(request, env) {

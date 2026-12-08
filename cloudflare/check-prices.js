@@ -1,4 +1,4 @@
-import { api } from '../sites/pricewise-tracker/worker/api.js';
+import { api } from './api.js';
 
 export default {
   async scheduled(_event, env) {
