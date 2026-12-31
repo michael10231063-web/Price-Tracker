@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { requestFromGitHub } from './browser-connection.js';
 import { completeGoogleReturn, startGoogleLogin } from './google-sign-in.js';
+import './master.css';
 import './styles.css';
 
 const day = 86_400_000;
@@ -49,10 +50,8 @@ function estimate(listing, rates) {
   const quote = rates[listing.currency];
   if (!quote || listing.amount == null || (!quote.date && listing.provider !== 'demo')) return null;
   const factor = listing.currency === 'JPY' ? 1 : 100;
-  return {
-    label: '≈ ' + formatPrice(Math.round(listing.amount / factor * quote.rate * 100), 'HKD'),
-    date: quote.date || 'Sample exchange rate',
-  };
+  const cents = Math.round(listing.amount / factor * quote.rate * 100);
+  return { cents, label: '≈ ' + formatPrice(cents, 'HKD'), date: quote.date || 'Sample exchange rate' };
 }
 
 function changeFor(watch) {
@@ -272,24 +271,56 @@ function MobileNav({ tab, onTab, unread }) {
   </nav>;
 }
 
-function WatchCard({ listing, rates, onOpen }) {
+function recentQuote(listing, rates) {
+  const quote = estimate(listing, rates);
+  if (quote?.cents > 0 && Number.isFinite(quote.cents) &&
+      Math.abs(Date.now() - Date.parse(quote.date)) < 7 * day) return quote;
+}
+
+function WatchGroup({ name, listings, rates, onOpen }) {
+  const first = listings[0];
+  const matched = listings.every(l => l.title === first.title && l.variant === first.variant && (l.provider === 'demo') === (first.provider === 'demo'));
+  const prices = listings.map(l => {
+    if (l.status !== 'current' || l.alertable === false || !(l.amount > 0) ||
+        Math.abs(Date.now() - priceUpdatedAt(l)) > day) return null;
+    if (l.currency === 'HKD') return l.amount;
+    return recentQuote(l, rates)?.cents;
+  });
+  const lowest = matched && prices.every(p => p > 0 && Number.isFinite(p)) && Math.min(...prices) < Math.max(...prices)
+    ? Math.min(...prices) : null;
+  return <div className="watch-group">
+    {listings.length > 1 && <div className="group-name">
+      {matched && <ProductImage listing={first} className="group-photo" />}
+      <div>{name}{matched && first.variant && <span className="group-variant">{first.variant}</span>}</div>
+      <small>{listings.length} offers</small>
+    </div>}
+    {listings.map((listing, i) => <WatchCard key={listing.id} listing={listing} rates={rates} onOpen={onOpen}
+      compact={matched && listings.length > 1 && name === first.title}
+      best={lowest !== null && prices[i] === lowest} />)}
+  </div>;
+}
+
+function WatchCard({ listing, rates, onOpen, compact, best }) {
   const delta = changeFor(listing);
-  const hkd = estimate(listing, rates);
+  const hkd = recentQuote(listing, rates);
   const history = listing.history.filter(point => point.at >= Date.now() - 30 * day);
   const updatedAt = priceUpdatedAt(listing);
   const updated = updatedAt ? updateTimeFormat.format(updatedAt) : null;
-  return <button className="watch-card" onClick={() => onOpen(listing.id)}
-    aria-label={'View price history for ' + listing.title + ' at ' + listing.store + ', ' + formatPrice(listing.amount, listing.currency) + (updated ? ', updated ' + updated : '')}>
+  const original = formatPrice(listing.amount, listing.currency);
+  return <button className="watch-card" data-compact={compact} data-best={best} onClick={() => onOpen(listing.id)}
+    aria-label={(best ? 'Lowest listed price in group. ' : '') + 'View price history for ' + listing.title + ' at ' + listing.store + ', ' + original + (hkd ? ', ' + hkd.label : '') + (updated ? ', updated ' + updated : '')}>
     <ProductImage listing={listing} className="watch-card-photo" />
     <div className="watch-card-price">
-      <strong>{formatPrice(listing.amount, listing.currency)}</strong>
+      <strong>{hkd ? hkd.label : original}</strong>
       <DiscountBadge discount={listing.discount} currency={listing.currency} />
     </div>
-    {hkd && <small className="watch-card-hkd" title={hkd.date}>{hkd.label}</small>}
-    {listing.status !== 'current' && <span className="status warn">Last known price</span>}
-    <strong className="watch-card-title" title={listing.title}>{listing.title}</strong>
+    {(hkd || best) && <small className="watch-card-hkd" title={hkd?.date}>
+      {hkd && original}{best && <span className="badge lowest">Lowest</span>}
+    </small>}
+    {(listing.status !== 'current'||Math.abs(Date.now()-updatedAt)>day) && <span className="status warn">Last known price</span>}
+    <strong className="watch-card-title" title={listing.title}>{listing.title}{listing.variant && !compact ? ' · ' + listing.variant : ''}</strong>
     <span className="watch-card-store"><MarketFlag market={listing.market} />{listing.store}{listing.provider === 'demo' && ' · Sample'}</span>
-    {updated && <time className="watch-card-updated" dateTime={new Date(updatedAt).toISOString()}>Updated {updated}</time>}
+    {updated && <time className="watch-card-updated" dateTime={new Date(updatedAt).toISOString()}>{updated}</time>}
     {delta !== null && <div className="watch-card-trend" title="30-day price change">
       <Sparkline points={history} change={delta} />
       <small className={delta > 0 ? 'increased' : delta < 0 ? 'decreased' : ''}>{changeText(delta)}</small>
@@ -299,6 +330,8 @@ function WatchCard({ listing, rates, onOpen }) {
 
 function Watchlist({ state, onOpen, onSearch, onUpdate, updateProgress }) {
   const [sort, setSort] = useState('added');
+  const [scope,setScope] = useState('All');
+  const scopes = {All:()=>true, 'Price drops':w=>w.status==='current' && changeFor(w)<0, 'Check needed':w=>w.status!=='current'||Math.abs(Date.now()-priceUpdatedAt(w))>day};
   const visible = [...state.watches];
   const updatedAt = Math.max(0, ...visible.map(priceUpdatedAt));
   if (sort === 'drop') visible.sort((a, b) => (changeFor(a) ?? Infinity) - (changeFor(b) ?? Infinity));
@@ -308,29 +341,28 @@ function Watchlist({ state, onOpen, onSearch, onUpdate, updateProgress }) {
     if (!grouped.has(watch.group)) grouped.set(watch.group, []);
     grouped.get(watch.group).push(watch);
   }
-  return <section className="watch-section" aria-label="Saved listings">
+  return <section className="watch-section cloudflare-watch" aria-label="Saved listings">
     {visible.length > 0 && <div className="watch-toolbar">
       {updatedAt > 0 && <p className="watch-updated">Last updated <time dateTime={new Date(updatedAt).toISOString()}>{updateTimeFormat.format(updatedAt)}</time></p>}
       <div className="watch-toolbar-actions">
-        <button className="button secondary watch-update-button" disabled={Boolean(updateProgress)} onClick={onUpdate}>
+        <button className="btn btn-primary watch-update-button" disabled={Boolean(updateProgress)} onClick={onUpdate}>
           <RefreshCw size={15} className={updateProgress ? 'spin' : undefined} aria-hidden="true" />
           {updateProgress ? `Updating ${updateProgress.done}/${updateProgress.total}…` : 'Update all'}
         </button>
         <label className="sort-control"><ListFilter size={16} /><select aria-label="Sort watched listings" value={sort} onChange={event => setSort(event.target.value)}><option value="added">Default</option><option value="drop">Biggest drop</option><option value="name">Product name</option></select><ChevronDown size={13} /></label>
       </div>
     </div>}
-    {visible.length > 0 ? <div className="watch-grid">
-      {Array.from(grouped, ([name, listings]) => <div className="watch-group" key={name}>
-        {listings.length > 1 && <div className="group-name">{name}<small>{listings.length} {listings.length === 1 ? 'offer' : 'offers'}</small></div>}
-        {listings.map(listing => <WatchCard key={listing.id} listing={listing} rates={state.rates} onOpen={onOpen} />)}
-      </div>)}
-    </div> : <div className="empty panel">
-      <span className="panel-icon"><Package size={24} /></span>
-      <h3>Start your watchlist</h3>
-      <p>Paste a product link to start tracking its price.</p>
-      <button className="button primary" onClick={onSearch}><Link2 size={16} /> Track a product link</button>
-    </div>}
-    <p className="price-footnote">Displayed item prices exclude shipping, duties, and checkout adjustments.</p>
+      {visible.length > 0 && <div className="scopes" role="group" aria-label="Filter products">{Object.keys(scopes).map(k=><button key={k} aria-pressed={scope===k} onClick={()=>setScope(k)}>{k} {Array.from(grouped.values()).filter(g=>g.some(scopes[k])).length}</button>)}</div>}
+      {visible.length>0 && !visible.some(scopes[scope]) && <p className="panel empty">No matching products.<button className="btn" onClick={()=>setScope('All')}>Show all</button></p>}
+      {visible.length > 0 ? <div className="watch-grid">
+        {Array.from(grouped, ([name, listings]) => listings.some(scopes[scope]) && <WatchGroup key={name} name={name} listings={listings} rates={state.rates} onOpen={onOpen} />)}
+      </div> : <div className="empty panel">
+        <span className="panel-icon"><Package size={24} /></span>
+        <h3>Start your watchlist</h3>
+        <p>Paste a product link to start tracking its price.</p>
+        <button className="button primary" onClick={onSearch}><Link2 size={16} /> Track a product link</button>
+      </div>}
+      <p className="price-footnote">Lowest compares matching listings in HKD, before shipping, duties and checkout adjustments.</p>
   </section>;
 }
 
@@ -401,7 +433,7 @@ function Modal({ title, close, children, className = '' }) {
   return <dialog ref={ref} className={'modal ' + className} aria-labelledby={id}
     onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="modal-inner">
-      <div className="modal-header"><h2 id={id}>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={close}><X size={21} /></button></div>
+      <div className="modal-header"><h2 id={id}>{title}</h2><button className="btn btn-quiet icon-button" aria-label="Close dialog" onClick={close}><X size={21} /></button></div>
       {children}
     </div>
   </dialog>;
@@ -629,7 +661,7 @@ function App() {
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const headings = {
-    watchlist: ['Watchlist', 'Compare prices across your saved listings.'],
+    watchlist: ['Watchlist', null],
     search: ['Search'],
     alerts: ['Alerts', 'Stay on top of your target prices.'],
   };
@@ -746,13 +778,13 @@ function App() {
   return <div className="app-shell">
     <Sidebar tab={tab} onTab={onTab} unread={unread} onSettings={() => setSettings(true)} />
     <div className="main-shell">
-      <div className="mobile-top"><Brand /><button className="icon-button" aria-label="Settings" onClick={() => setSettings(true)}><Settings size={21} /></button></div>
+      <div className="mobile-top"><Brand /><button className="btn btn-quiet icon-button" aria-label="Settings" onClick={() => setSettings(true)}><Settings size={21} /></button></div>
       <main>
         <header className="page-header">
           <div><h1>{headings[tab][0]}</h1>{headings[tab][1] && <p>{headings[tab][1]}</p>}</div>
           <div className="header-actions">
             {state.demo && <button className="demo-badge" onClick={() => setSettings(true)}><span /> Preview workspace</button>}
-            <button className="icon-button header-bell" aria-label={unread > 0 ? 'Alerts, ' + unread + ' unread' : 'Alerts'} onClick={() => onTab('alerts')}><Bell size={19} />{unread > 0 && <span />}</button>
+            <button className="btn btn-quiet icon-button header-bell" aria-label={unread > 0 ? 'Alerts, ' + unread + ' unread' : 'Alerts'} onClick={() => onTab('alerts')}><Bell size={19} />{unread > 0 && <span />}</button>
           </div>
         </header>
         {loadError && <p className="error" role="alert">{loadError}</p>}
@@ -769,3 +801,4 @@ function App() {
 }
 
 createRoot(document.getElementById('root')).render(<App />);
+
