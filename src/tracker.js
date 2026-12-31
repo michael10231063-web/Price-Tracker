@@ -26,6 +26,7 @@ export function estimate(listing, rates) {
     return null;
   const factor = listing.currency === 'JPY' ? 1 : 100;
   return {
+    cents: Math.round((listing.amount / factor) * quote.rate * 100),
     label: '≈ ' + formatPrice(Math.round((listing.amount / factor) * quote.rate * 100), 'HKD'),
     date: quote.date || 'Sample exchange rate',
   };

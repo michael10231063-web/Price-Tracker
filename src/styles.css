@@ -363,3 +363,36 @@ button.result-row:enabled:hover {background:var(--soft)}
   .grid .price-line {flex-direction:column}
   .grid .item-title {margin-top:6px}
 }
+
+:root{color-scheme:light;--paper:#f3f5f7;--ink:#16282a;--muted:#59646c;--rule:#e1e7ea;--soft:#e6edef;--red:#006657;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.brand,.button,.icon-button{border-radius:13px}
+.mobile-nav,.icon-button{background:white}
+.watch-section h1{font-weight:760;font-size:34px}
+.watch-section .update{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;background:var(--red);color:white;border-radius:24px}
+.watch-section .tools{display:flex;gap:10px;border:0;flex-wrap:wrap}
+.watch-section .filters{background:#e3e8eb;border-radius:15px;padding:3px;gap:0;flex:1;max-width:540px}
+.watch-section .filters button{flex:auto;padding:0 6px;min-height:44px;border-radius:12px;font-size:13px;font-weight:600}
+.filters [aria-pressed=true]{background:white;box-shadow:0 1px 4px #142b4022}
+.filters [aria-pressed=true]::after{display:none}
+.watch-section .watch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px;margin-top:18px;align-items:start}
+.watch-section .watch-grid.list{grid-template-columns:1fr}
+.offers{background:white;border-radius:22px;box-shadow:0 2px 5px #142b4008,0 0 0 1px #142b4009;padding:0 16px;overflow-wrap:anywhere;min-width:0}
+.offers h2,.offer .product{display:flex;gap:12px;align-items:center;font:700 17px/1.25 system-ui;letter-spacing:-.03em;padding:16px 0}
+.offers h2 small,.offer time,.offer small{display:block;font:400 12px/1.5 system-ui;color:var(--muted);letter-spacing:0}
+.offers h2>small{margin-left:auto;white-space:nowrap}
+.offers .product-image{display:grid;place-items:center;flex:none;width:48px;height:48px;overflow:hidden;border-radius:13px;background:#eef3f5}
+.offers .product-image img{width:100%;height:100%;object-fit:contain}
+.offer{display:grid;grid-template-columns:1fr minmax(0,48%);gap:5px;width:100%;padding:16px 0;text-align:left;align-items:center}
+.offer+.offer,h2+.offer{border-top:1px solid var(--rule)}
+.offer .product{grid-column:1/-1;padding:0 0 8px}
+.offer .money{text-align:right;font-size:12px;color:var(--muted)}
+.money strong{display:block;font-size:18px;color:var(--ink);letter-spacing:-.04em}
+.money[data-low=true] strong,.money .lowest{color:#006657}
+.money .lowest{background:#daf6eb;padding:2px 6px;font-size:11px}
+.money .discount-badge{position:static;display:block;width:fit-content;margin:4px 0 0 auto}
+.offer .trend{margin-top:4px;font-size:12px;gap:3px}
+.offer .trend>svg{width:42%;max-width:66px}
+.offer .trend small{display:none}
+.offer .merchant,.offer .money{min-width:0}
+@media(max-width:760px){.watch-section .tools{margin-top:10px}.watch-section .filters{min-width:100%;order:2}.watch-section .views{margin:0 0 0 auto}.views .sort-control span{display:block;font-size:13px}.watch-section .filters button{font-size:12px;padding:0 3px}.watch-section .filters small{margin:0}.watch-section .page-header{flex-wrap:wrap;gap:8px}.watch-section .watch-grid{grid-template-columns:1fr}}
+@media(max-width:390px){.filters button small{display:none}.offers{padding:0 12px}.money strong{font-size:16px}}

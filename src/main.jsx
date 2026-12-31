@@ -33,6 +33,7 @@ import {
 } from './tracker.js';
 import { ProductImage, DiscountBadge, plot } from './shared.jsx';
 import { Watchlist } from './watchlist.jsx';
+import './master.css';
 import './styles.css';
 
 const marketInfo = {
