@@ -186,16 +186,32 @@ export async function api(request, env, url) {
   if (path === '/api/session') return json({ authenticated: true, demo: false });
   if (!env.DB) throw new ProviderError('Hosted storage is not configured.', 503);
   const providers = providersFor(env);
-  const { state } = await read(env.DB);
   if (path === '/api/state') {
-    const budget = await env.DB.prepare('SELECT provider,calls FROM pricewise_usage WHERE month=?').bind(new Date().toISOString().slice(0, 7)).all();
+    // Check only metadata for repeat requests. Private prices stay in the open tab.
+    const previous = request.headers.get('If-None-Match');
+    const month = new Date().toISOString().slice(0, 7);
+    const [snapshot, budget] = await Promise.all([
+      previous ? env.DB.prepare('SELECT version FROM pricewise_state WHERE id=1').first() : read(env.DB),
+      env.DB.prepare('SELECT provider,calls FROM pricewise_usage WHERE month=?').bind(month).all(),
+    ]);
     const usage = Object.fromEntries(budget.results.map(row => [row.provider, row.calls]));
-    return json({
-      watches: state.watches.map(redact), alerts: state.alerts, rates: state.rates, checkHours: 24,
-      providers: providers.ready, demo: false, pushEnabled: false,
-      budgets: { serp: { cap: Number(env.SERPAPI_MONTHLY_CAP) || 250, used: usage.serp || 0 },
-        onebound: { cap: Number(env.ONEBOUND_MONTHLY_CAP) || 250, used: usage.onebound || 0 } },
+    const budgets = {
+      serp: { cap: Number(env.SERPAPI_MONTHLY_CAP) || 250, used: usage.serp || 0 },
+      onebound: { cap: Number(env.ONEBOUND_MONTHLY_CAP) || 250, used: usage.onebound || 0 },
+    };
+    const settings = [month, budgets.serp.used, budgets.serp.cap, budgets.onebound.used,
+      budgets.onebound.cap, Number(Boolean(providers.ready.google)), Number(Boolean(providers.ready.onebound))].join('-');
+    const headers = version => ({
+      'Cache-Control': 'private, no-store',
+      ETag: `W/"pw1-${version}-${settings}"`,
     });
+    const current = headers(snapshot?.version ?? -1);
+    if (previous === current.ETag) return new Response(null, {status: 304, headers: current});
+    const {state, version} = previous ? await read(env.DB) : snapshot;
+    return Response.json({
+      watches: state.watches.map(redact), alerts: state.alerts, rates: state.rates, checkHours: 24,
+      providers: providers.ready, demo: false, pushEnabled: false, budgets,
+    }, {headers: headers(version)});
   }
   if (path === '/api/search' && method === 'GET') {
     const market = url.searchParams.get('market');
@@ -246,6 +262,7 @@ export async function api(request, env, url) {
       if (!input || !Number.isSafeInteger(input.revision) || input.revision < 0) {
         throw new ProviderError('Invalid listing link update.', 400);
       }
+      const { state } = await read(env.DB);
       return json(await replaceLink(env, providers, find(state, id), input));
     }
     if (!action && method === 'PATCH') {
@@ -286,6 +303,7 @@ export async function api(request, env, url) {
   }
   if (path === '/api/logout' && method === 'POST') return json({ ok: true });
   if (path === '/api/maintenance/refresh' && method === 'POST') {
+    const { state } = await read(env.DB);
     if (Date.now() - state.ratesAt > day) {
       try {
         const rates = await getRates();

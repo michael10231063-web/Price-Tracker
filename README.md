@@ -4,7 +4,7 @@ Pricewise is a private iPhone web app for watching store listings, comparing pri
 
 ## Cloudflare Pages app
 
-The [live Pricewise app](https://pricewise-17j.pages.dev/) uses Google sign-in. Paste a product link in **Search**, check prices and timestamps in **Watchlist**, and manage price alerts under **Alerts**. In Listing details, **Replace link** starts tracking a new offer in the same currency while preserving the existing price history.
+The Cloudflare edition uses Google sign-in. Use **Add** to paste a product link. **Watchlist** shows prices, store discounts and the last verified time for each listing. Switch between the grid and list, or filter to current discounts and 30-day price drops. Drag across a chart to inspect prices and discounts over 7, 30 or 90 days. **Alerts** shows active price targets and in-app alert history. Clearing history keeps targets and price records intact. In Listing details, **Replace link** starts tracking a new offer in the same currency while preserving the existing price history.
 
 - [Cloudflare build, API entry point, and scheduled Worker](cloudflare/)
 - [Web interface](src/)
@@ -18,7 +18,9 @@ npm ci
 node cloudflare/build.mjs
 ```
 
-The build writes the Pages bundle and scheduled Worker to `cloudflare/dist/`. Use your own D1 database ID and configure secrets in Cloudflare before deploying. The live watchlist is stored in D1.
+The build writes the Pages bundle and scheduled Worker to `cloudflare/dist/`. Use your own D1 database ID and configure secrets in Cloudflare before deploying. The live watchlist is stored in D1. Unchanged background checks return HTTP 304. Only the layout and sort preferences are saved to local storage. Google authentication and watchlist access require the configured Pages environment.
+
+Run `npm test` and `node --test cloudflare/tests/*.mjs` to check the tracker and sign-in behavior.
 
 ## Standalone edition
 
